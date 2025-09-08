@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Gym Helper (single file)</title>
+<style>
+  :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;--muted:#666}
+  body{margin:0;padding:20px;background:#f6f8fa;color:#111}
+  header{display:flex;align-items:center;justify-content:space-between}
+  h1{margin:.2rem 0;font-size:1.1rem}
+  main{display:grid;grid-template-columns:1fr 360px;gap:18px;margin-top:18px}
+  .card{background:#fff;border:1px solid #e1e4e8;border-radius:8px;padding:12px;box-shadow:0 1px 0 rgba(27,31,35,.04)}
+  .exercise-list{max-height:200px;overflow:auto}
+  button{cursor:pointer}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .set-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .set-row input[type="number"]{width:80px;padding:6px;border:1px solid #ddd;border-radius:6px}
+  .muted{color:var(--muted);font-size:.9rem}
+  .history-list{max-height:360px;overflow:auto}
+  .history-item{border-bottom:1px dashed #eee;padding:8px 0}
+  .small{font-size:.9rem}
+  .pill{background:#eef;padding:6px 8px;border-radius:999px;font-weight:600;font-size:.85rem}
+  .suggestions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .suggestion{background:#f3f4f6;padding:6px 8px;border-radius:6px;border:1px solid #e6e7eb;cursor:pointer}
+  .danger{background:#ffeef0;color:#86181d;border:1px solid #ffccd5}
+  .flex-col{display:flex;flex-direction:column}
+  .flex-row{display:flex;align-items:center;gap:8px}
+  .right{justify-content:flex-end}
+  .time{font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Gym Helper</h1>
+    <div class="muted small">Pick an exercise, start it and track sets, reps and kg. History saved locally.</div>
+  </div>
+  <div class="flex-row">
+    <div id="overallTimer" class="pill">00:00:00</div>
+    <button id="endWorkoutBtn" class="danger" title="Ends and saves current workout" disabled>End Workout</button>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h3>Exercises</h3>
+    <div class="flex-row">
+      <select id="exerciseSelect" style="flex:1;padding:8px;border-radius:6px;border:1px solid #ddd">
+      </select>
+      <button id="startExercise" title="Start selected exercise">Start</button>
+    </div>
+    <div style="margin-top:10px" class="flex-row">
+      <input id="newExerciseName" placeholder="Add custom exercise" style="flex:1;padding:8px;border-radius:6px;border:1px solid #ddd"/>
+      <button id="addExercise">Add</button>
+    </div>
+
+    <div id="currentExerciseCard" style="margin-top:12px;display:none">
+      <h4>Current exercise: <span id="currentExerciseName"></span></h4>
+      <div class="muted small">Previous weights used (last 5):</div>
+      <div id="prevWeights" class="suggestions"></div>
+
+      <div style="margin-top:8px">
+        <div class="muted small">Create / finish sets</div>
+        <div id="activeSets"></div>
+
+        <div style="margin-top:8px" class="set-row">
+          <label>Reps:</label>
+          <input id="repsInput" type="number" min="0" value="5" />
+          <label>Weight (kg):</label>
+          <input id="weightInput" type="number" min="0" step="0.5" value="20" />
+          <button id="finishSetBtn">Finish Set</button>
+          <button id="addSetBtn">Add Empty Set</button>
+        </div>
+
+        <div id="recentRepSuggestion" class="muted small" style="margin-top:6px"></div>
+
+        <div style="margin-top:10px" class="controls">
+          <button id="showHistoryBtn">Show History</button>
+          <button id="saveWorkoutNow">Save Workout Now</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="card">
+    <h3>History</h3>
+    <div class="muted small">Previous workouts are saved locally in your browser.</div>
+    <div id="history" class="history-list" style="margin-top:8px"></div>
+    <div style="margin-top:8px" class="controls right">
+      <button id="clearHistory">Clear History</button>
+    </div>
+  </aside>
+</main>
+
+<script>
+/* Single-file Gym Helper app
+   - localStorage key: gym_helper_history
+   - basic session tracking and exercise sets
+*/
+
+const DEFAULT_EXERCISES = ['Bench Press','Squat','Deadlift','Overhead Press','Pull-up','Barbell Row'];
+const LS_KEY = 'gym_helper_history_v1';
+
+let exercises = [...DEFAULT_EXERCISES];
+let session = { startedAt: null, endedAt: null, exercises: [] };
+let currentExercise = null;
+let timerInterval = null;
+
+const el = id => document.getElementById(id);
+const formatTime = s => new Date(s*1000).toISOString().substr(11,8);
+const loadHistory = () => JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+const saveHistory = (h) => localStorage.setItem(LS_KEY, JSON.stringify(h));
+
+/* UI elements */
+const exerciseSelect = el('exerciseSelect');
+const startExerciseBtn = el('startExercise');
+const addExerciseBtn = el('addExercise');
+const newExerciseName = el('newExerciseName');
+const currentCard = el('currentExerciseCard');
+const currentName = el('currentExerciseName');
+const prevWeightsEl = el('prevWeights');
+const repsInput = el('repsInput');
+const weightInput = el('weightInput');
+const finishSetBtn = el('finishSetBtn');
+const addSetBtn = el('addSetBtn');
+const activeSetsEl = el('activeSets');
+const overallTimerEl = el('overallTimer');
+const endWorkoutBtn = el('endWorkoutBtn');
+const historyEl = el('history');
+const clearHistoryBtn = el('clearHistory');
+const saveWorkoutNowBtn = el('saveWorkoutNow');
+const showHistoryBtn = el('showHistoryBtn');
+const recentRepSuggestion = el('recentRepSuggestion');
+
+/* initialize select */
+function refreshExercises() {
+  exerciseSelect.innerHTML = '';
+  exercises.forEach(name=>{
+    const o = document.createElement('option'); o.value = name; o.textContent = name;
+    exerciseSelect.appendChild(o);
+  });
+}
+refreshExercises();
+
+addExerciseBtn.onclick = () => {
+  const name = newExerciseName.value.trim();
+  if (!name) return alert('Enter exercise name');
+  exercises.unshift(name);
+  refreshExercises();
+  exerciseSelect.value = name;
+  newExerciseName.value = '';
+}
+
+/* timer */
+function startTimerIfNeeded() {
+  if (!session.startedAt) {
+    session.startedAt = Date.now();
+    endWorkoutBtn.disabled = false;
+  }
+  updateTimer();
+  if (!timerInterval) {
+    timerInterval = setInterval(updateTimer, 1000);
+  }
+}
+function updateTimer() {
+  if (!session.startedAt) { overallTimerEl.textContent = '00:00:00'; return; }
+  const seconds = Math.floor((Date.now() - session.startedAt)/1000);
+  overallTimerEl.textContent = formatTime(seconds);
+}
+
+/* history rendering */
+function renderHistory() {
+  const history = loadHistory().slice().reverse();
+  historyEl.innerHTML = '';
+  if (!history.length) { historyEl.innerHTML = '<div class="muted small">No saved workouts</div>'; return; }
+  history.forEach(item=>{
+    const div = document.createElement('div'); div.className = 'history-item';
+    const tStart = new Date(item.startedAt).toLocaleString();
+    const tLen = item.endedAt ? Math.round((item.endedAt - item.startedAt)/1000) : 0;
+    div.innerHTML = `<div><strong>${tStart}</strong> <span class="muted small">(${formatTime(tLen)})</span></div>`;
+    item.exercises.forEach(ex=>{
+      const exDiv = document.createElement('div'); exDiv.className='small muted';
+      exDiv.innerHTML = `<div style="margin-top:6px"><strong>${ex.name}</strong> — sets: ${ex.sets.length}</div>`;
+      ex.sets.forEach((s,i)=>{
+        const sdiv = document.createElement('div');
+        sdiv.innerHTML = `Set ${i+1}: ${s.reps} reps @ ${s.kg}kg`;
+        sdiv.className='small';
+        exDiv.appendChild(sdiv);
+      });
+      div.appendChild(exDiv);
+    });
+    historyEl.appendChild(div);
+  });
+}
+renderHistory();
+
+clearHistoryBtn.onclick = () => {
+  if (!confirm('Clear all saved history?')) return;
+  saveHistory([]);
+  renderHistory();
+  alert('History cleared');
+}
+
+/* start exercise */
+startExerciseBtn.onclick = () => {
+  const name = exerciseSelect.value;
+  if (!name) return;
+  // start session timer if needed
+  startTimerIfNeeded();
+  // find or create current exercise in session
+  currentExercise = session.exercises.find(e=>e.name===name);
+  if (!currentExercise) {
+    currentExercise = { name, sets: [] };
+    session.exercises.push(currentExercise);
+  }
+  currentCard.style.display = 'block';
+  currentName.textContent = name;
+  refreshPrevWeights(name);
+  renderActiveSets();
+  suggestRecentReps(name);
+}
+
+/* refresh previous weights used for exercise (show last 5 unique from history) */
+function refreshPrevWeights(name) {
+  const hist = loadHistory();
+  const weights = [];
+  for (let i=hist.length-1;i>=0 && weights.length<10;i--) {
+    const w = hist[i];
+    for (let ex of w.exercises) {
+      if (ex.name === name) {
+        for (let s of ex.sets) {
+          if (s.kg != null && s.kg !== '') {
+            if (!weights.includes(s.kg)) weights.push(s.kg);
+            if (weights.length>=5) break;
+          }
+        }
+      }
+      if (weights.length>=5) break;
+    }
+  }
+  prevWeightsEl.innerHTML = '';
+  if (!weights.length) prevWeightsEl.innerHTML = '<div class="muted small">No previous weights</div>';
+  weights.forEach(kg=>{
+    const b = document.createElement('div');
+    b.className='suggestion';
+    b.textContent = kg + ' kg';
+    b.onclick = ()=> { weightInput.value = kg; }
+    prevWeightsEl.appendChild(b);
+  });
+}
+
+/* render active sets in current exercise */
+function renderActiveSets() {
+  activeSetsEl.innerHTML = '';
+  if (!currentExercise) return;
+  currentExercise.sets.forEach((s, idx)=>{
+    const row = document.createElement('div'); row.className='set-row';
+    row.innerHTML = `<div>Set ${idx+1}:</div>`;
+    const reps = document.createElement('input'); reps.type='number'; reps.value=s.reps; reps.min=0; reps.style.width='70px';
+    const kg = document.createElement('input'); kg.type='number'; kg.step='0.5'; kg.value=s.kg; kg.style.width='90px';
+    const del = document.createElement('button'); del.textContent='Del';
+    del.onclick = ()=>{ currentExercise.sets.splice(idx,1); renderActiveSets(); };
+    row.appendChild(reps); row.appendChild(document.createTextNode(' reps @ '));
+    row.appendChild(kg); row.appendChild(document.createTextNode(' kg '));
+    row.appendChild(del);
+    activeSetsEl.appendChild(row);
+    // bind updating
+    reps.onchange = ()=>{ currentExercise.sets[idx].reps = Number(reps.value); };
+    kg.onchange = ()=>{ currentExercise.sets[idx].kg = Number(kg.value); };
+  });
+}
+
+/* suggest recent reps for this exercise from history (most recent single set reps) */
+function suggestRecentReps(name) {
+  const hist = loadHistory();
+  const reps = [];
+  for (let i=hist.length-1;i>=0 && reps.length<5;i--) {
+    for (let ex of hist[i].exercises) {
+      if (ex.name === name) {
+        for (let s of ex.sets) {
+          if (s.reps != null) {
+            if (!reps.includes(s.reps)) reps.push(s.reps);
+            if (reps.length>=5) break;
+          }
+        }
+      }
+      if (reps.length>=5) break;
+    }
+  }
+  recentRepSuggestion.innerHTML = reps.length ? 'Recent reps: ' : 'No recent reps data';
+  reps.forEach(r=>{
+    const sp = document.createElement('span');
+    sp.className='suggestion'; sp.textContent = r + ' reps';
+    sp.onclick = ()=> { repsInput.value = r; };
+    recentRepSuggestion.appendChild(sp);
+  });
+  // also prefill reps input with most recent rep if available
+  if (reps.length) repsInput.value = reps[0];
+}
+
+/* finish set action: saves current inputs as a set and shows suggestion of previous sets reps */
+finishSetBtn.onclick = () => {
+  if (!currentExercise) return alert('Start an exercise first');
+  const reps = Number(repsInput.value) || 0;
+  const kg = Number(weightInput.value) || 0;
+  currentExercise.sets.push({ reps, kg, timestamp: Date.now() });
+  renderActiveSets();
+  // show last sets from history for quick review (predefined)
+  showPreviousSetsWhenFinishing(currentExercise.name);
+}
+
+/* add empty set */
+addSetBtn.onclick = ()=> {
+  if (!currentExercise) return alert('Start an exercise first');
+  currentExercise.sets.push({ reps: 0, kg: 0, timestamp: Date.now() });
+  renderActiveSets();
+}
+
+/* show suggestion of previous sets reps when finishing a set */
+function showPreviousSetsWhenFinishing(name) {
+  const hist = loadHistory();
+  const prevSetReps = [];
+  for (let i=hist.length-1;i>=0 && prevSetReps.length<5;i--) {
+    for (let ex of hist[i].exercises) {
+      if (ex.name===name) {
+        for (let s of ex.sets) {
+          if (s.reps != null) {
+            prevSetReps.push(s.reps);
+            if (prevSetReps.length>=5) break;
+          }
+        }
+      }
+      if (prevSetReps.length>=5) break;
+    }
+  }
+  if (!prevSetReps.length) {
+    alert('Set saved. No previous sets found for this exercise.');
+    suggestRecentReps(name);
+    return;
+  }
+  // show a small prompt with options to choose for next set
+  const choice = prompt('Set saved. Previous reps for this exercise (comma separated):\n' + prevSetReps.join(', ') + '\nEnter preferred reps for next set or leave empty to keep current.', prevSetReps[0]);
+  if (choice !== null && choice !== '') {
+    const v = Number(choice);
+    if (!isNaN(v)) repsInput.value = v;
+  }
+  suggestRecentReps(name);
+}
+
+/* save workout (end or manual save) */
+endWorkoutBtn.onclick = saveAndEndWorkout;
+saveWorkoutNowBtn.onclick = saveAndEndWorkout;
+
+function saveAndEndWorkout() {
+  if (!session.startedAt) return alert('No workout in progress');
+  session.endedAt = Date.now();
+  // Only save if there are exercises/sets
+  const hasData = session.exercises.some(e => e.sets && e.sets.length);
+  if (hasData) {
+    const history = loadHistory();
+    history.push(session);
+    saveHistory(history);
+    alert('Workout saved to history');
+    renderHistory();
+  } else {
+    if (!confirm('No sets recorded. End workout without saving?')) return;
+  }
+  // reset session
+  session = { startedAt: null, endedAt: null, exercises: [] };
+  currentExercise = null;
+  currentCard.style.display = 'none';
+  endWorkoutBtn.disabled = true;
+  overallTimerEl.textContent = '00:00:00';
+  if (timerInterval) { clearInterval(timerInterval); timerInterval =

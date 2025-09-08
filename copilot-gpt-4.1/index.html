@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gym Workout Tracker</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #f4f6fa;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            max-width: 500px;
+            margin: 40px auto;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            padding: 32px 24px;
+        }
+        h1, h2 {
+            text-align: center;
+            color: #2d3a4a;
+        }
+        label {
+            font-weight: 500;
+        }
+        select, input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            margin: 8px 0 16px 0;
+            border-radius: 6px;
+            border: 1px solid #cfd8dc;
+        }
+        button {
+            background: #1976d2;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 10px 18px;
+            font-size: 1rem;
+            cursor: pointer;
+            margin: 8px 0;
+        }
+        button:disabled {
+            background: #b0bec5;
+            cursor: not-allowed;
+        }
+        .timer {
+            font-size: 1.3rem;
+            color: #1976d2;
+            text-align: center;
+            margin-bottom: 18px;
+        }
+        .set-list {
+            margin-bottom: 18px;
+        }
+        .set-item {
+            background: #e3f2fd;
+            border-radius: 6px;
+            padding: 8px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .history {
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 24px;
+        }
+        .history-entry {
+            border-bottom: 1px solid #e0e0e0;
+            padding: 8px 0;
+        }
+        .history-entry:last-child {
+            border-bottom: none;
+        }
+        .prev-info {
+            background: #fffde7;
+            border-radius: 6px;
+            padding: 8px;
+            margin-bottom: 12px;
+            color: #795548;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Gym Workout Tracker</h1>
+        <div id="main">
+            <div id="exercise-select">
+                <label for="exercise">Choose exercise:</label>
+                <select id="exercise">
+                    <option value="Squat">Squat</option>
+                    <option value="Bench Press">Bench Press</option>
+                    <option value="Deadlift">Deadlift</option>
+                    <option value="Pull Up">Pull Up</option>
+                    <option value="Shoulder Press">Shoulder Press</option>
+                    <option value="Barbell Row">Barbell Row</option>
+                </select>
+                <button id="start-btn">Start Exercise</button>
+            </div>
+            <div id="workout" style="display:none;">
+                <div class="timer" id="timer">Workout Time: 00:00</div>
+                <div class="prev-info" id="prev-info"></div>
+                <h2 id="exercise-title"></h2>
+                <div class="set-list" id="set-list"></div>
+                <form id="set-form">
+                    <label for="reps">Reps:</label>
+                    <input type="number" id="reps" min="1" max="100" required>
+                    <label for="weight">Weight (kg):</label>
+                    <input type="number" id="weight" min="0" max="500" step="0.5" required>
+                    <button type="submit">Add Set</button>
+                </form>
+                <button id="finish-btn">Finish Exercise</button>
+            </div>
+            <div class="history" id="history">
+                <h2>Workout History</h2>
+                <div id="history-list"></div>
+            </div>
+        </div>
+    </div>
+    <script>
+        // --- State ---
+        let timerInterval = null;
+        let startTime = null;
+        let currentExercise = null;
+        let currentSets = [];
+        let workoutHistory = JSON.parse(localStorage.getItem('workoutHistory') || '[]');
+
+        // --- Elements ---
+        const exerciseSelect = document.getElementById('exercise');
+        const startBtn = document.getElementById('start-btn');
+        const workoutDiv = document.getElementById('workout');
+        const timerDiv = document.getElementById('timer');
+        const setListDiv = document.getElementById('set-list');
+        const setForm = document.getElementById('set-form');
+        const repsInput = document.getElementById('reps');
+        const weightInput = document.getElementById('weight');
+        const finishBtn = document.getElementById('finish-btn');
+        const exerciseTitle = document.getElementById('exercise-title');
+        const historyList = document.getElementById('history-list');
+        const prevInfoDiv = document.getElementById('prev-info');
+
+        // --- Timer ---
+        function startTimer() {
+            startTime = Date.now();
+            timerDiv.textContent = 'Workout Time: 00:00';
+            timerInterval = setInterval(() => {
+                const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                const min = String(Math.floor(elapsed / 60)).padStart(2, '0');
+                const sec = String(elapsed % 60).padStart(2, '0');
+                timerDiv.textContent = `Workout Time: ${min}:${sec}`;
+            }, 1000);
+        }
+        function stopTimer() {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+
+        // --- Previous Info ---
+        function showPreviousInfo(exercise) {
+            const prev = workoutHistory.filter(w => w.exercise === exercise);
+            if (prev.length === 0) {
+                prevInfoDiv.textContent = 'No previous data for this exercise.';
+                return;
+            }
+            const last = prev[prev.length - 1];
+            let info = `<strong>Last workout:</strong><br>`;
+            info += `Date: ${new Date(last.date).toLocaleString()}<br>`;
+            info += `Sets: ${last.sets.length}<br>`;
+            info += `Weights: ${last.sets.map(s => s.weight + 'kg').join(', ')}<br>`;
+            info += `Reps: ${last.sets.map(s => s.reps).join(', ')}<br>`;
+            prevInfoDiv.innerHTML = info;
+        }
+
+        // --- Set List ---
+        function renderSets() {
+            setListDiv.innerHTML = '';
+            currentSets.forEach((set, i) => {
+                const div = document.createElement('div');
+                div.className = 'set-item';
+                div.innerHTML = `Set ${i+1}: <span>${set.reps} reps @ ${set.weight}kg</span> <button onclick="removeSet(${i})">Remove</button>`;
+                setListDiv.appendChild(div);
+            });
+        }
+        window.removeSet = function(idx) {
+            currentSets.splice(idx, 1);
+            renderSets();
+        }
+
+        // --- History ---
+        function renderHistory() {
+            historyList.innerHTML = '';
+            if (workoutHistory.length === 0) {
+                historyList.innerHTML = '<em>No workouts yet.</em>';
+                return;
+            }
+            workoutHistory.slice().reverse().forEach(entry => {
+                const div = document.createElement('div');
+                div.className = 'history-entry';
+                div.innerHTML = `<strong>${entry.exercise}</strong> <br>Date: ${new Date(entry.date).toLocaleString()}<br>Sets: ${entry.sets.map((s,i) => `Set ${i+1}: ${s.reps} reps @ ${s.weight}kg`).join('<br>')}`;
+                historyList.appendChild(div);
+            });
+        }
+
+        // --- Start Exercise ---
+        startBtn.onclick = () => {
+            currentExercise = exerciseSelect.value;
+            currentSets = [];
+            document.getElementById('exercise-select').style.display = 'none';
+            workoutDiv.style.display = '';
+            exerciseTitle.textContent = currentExercise;
+            renderSets();
+            showPreviousInfo(currentExercise);
+            startTimer();
+        };
+
+        // --- Add Set ---
+        setForm.onsubmit = (e) => {
+            e.preventDefault();
+            const reps = parseInt(repsInput.value);
+            const weight = parseFloat(weightInput.value);
+            if (isNaN(reps) || isNaN(weight) || reps < 1 || weight < 0) return;
+            currentSets.push({ reps, weight });
+            renderSets();
+            repsInput.value = '';
+            weightInput.value = '';
+        };
+
+        // --- Finish Exercise ---
+        finishBtn.onclick = () => {
+            stopTimer();
+            if (currentSets.length === 0) {
+                alert('Add at least one set!');
+                return;
+            }
+            workoutHistory.push({
+                exercise: currentExercise,
+                date: Date.now(),
+                sets: currentSets.slice()
+            });
+            localStorage.setItem('workoutHistory', JSON.stringify(workoutHistory));
+            renderHistory();
+            workoutDiv.style.display = 'none';
+            document.getElementById('exercise-select').style.display = '';
+            prevInfoDiv.textContent = '';
+        };
+
+        // --- On Load ---
+        renderHistory();
+    </script>
+</body>
+</html>

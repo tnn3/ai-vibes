@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gym Workout App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        h1, h2 {
+            color: #333;
+        }
+        #timer {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+        #exerciseSelect {
+            margin-bottom: 20px;
+        }
+        #currentExercise {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        #sets {
+            margin-top: 20px;
+        }
+        .set {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .set input {
+            margin-right: 10px;
+            width: 80px;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            cursor: pointer;
+            border-radius: 4px;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        #history {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+        }
+        .workout {
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+        }
+        .exercise {
+            margin-left: 20px;
+        }
+        .set-history {
+            margin-left: 40px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Gym Workout App</h1>
+    <div id="timer">00:00:00</div>
+    <select id="exerciseSelect">
+        <option value="">Select Exercise</option>
+        <option value="Bench Press">Bench Press</option>
+        <option value="Squats">Squats</option>
+        <option value="Deadlifts">Deadlifts</option>
+        <option value="Pull-ups">Pull-ups</option>
+        <option value="Overhead Press">Overhead Press</option>
+    </select>
+    <button id="startWorkout">Start Workout</button>
+    <button id="endWorkout">End Workout</button>
+    <div id="currentExercise" style="display: none;">
+        <h2 id="exerciseName"></h2>
+        <p>Previous Weight: <span id="prevWeight">N/A</span> kg</p>
+        <div id="sets"></div>
+        <button id="addSet">Add Set</button>
+        <button id="finishExercise">Finish Exercise</button>
+    </div>
+    <h2>Workout History</h2>
+    <div id="history"></div>
+
+    <script>
+        let timerInterval;
+        let startTime;
+        let currentExercise = null;
+        let currentSets = [];
+        let currentWorkout = null;
+        let workouts = JSON.parse(localStorage.getItem('workouts')) || [];
+
+        const timerEl = document.getElementById('timer');
+        const exerciseSelect = document.getElementById('exerciseSelect');
+        const startWorkoutBtn = document.getElementById('startWorkout');
+        const endWorkoutBtn = document.getElementById('endWorkout');
+        const currentExerciseDiv = document.getElementById('currentExercise');
+        const exerciseNameEl = document.getElementById('exerciseName');
+        const prevWeightEl = document.getElementById('prevWeight');
+        const setsDiv = document.getElementById('sets');
+        const addSetBtn = document.getElementById('addSet');
+        const finishExerciseBtn = document.getElementById('finishExercise');
+        const historyDiv = document.getElementById('history');
+
+        endWorkoutBtn.disabled = true;
+
+        function updateTimer() {
+            const now = Date.now();
+            const elapsed = now - startTime;
+            const hours = Math.floor(elapsed / 3600000);
+            const minutes = Math.floor((elapsed % 3600000) / 60000);
+            const seconds = Math.floor((elapsed % 60000) / 1000);
+            timerEl.textContent = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function startTimer() {
+            startTime = Date.now();
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+        }
+
+        function getLastWeight(exercise) {
+            for (let i = workouts.length - 1; i >= 0; i--) {
+                const workout = workouts[i];
+                const ex = workout.exercises.find(e => e.name === exercise);
+                if (ex) {
+                    const lastSet = ex.sets[ex.sets.length - 1];
+                    return lastSet ? lastSet.weight : null;
+                }
+            }
+            return null;
+        }
+
+        function getPreviousReps(exercise) {
+            for (let i = workouts.length - 1; i >= 0; i--) {
+                const workout = workouts[i];
+                const ex = workout.exercises.find(e => e.name === exercise);
+                if (ex) {
+                    return ex.sets.map(s => s.reps);
+                }
+            }
+            return [];
+        }
+
+        function startExercise(exercise) {
+            currentExercise = exercise;
+            currentSets = [];
+            exerciseNameEl.textContent = exercise;
+            const lastWeight = getLastWeight(exercise);
+            prevWeightEl.textContent = lastWeight !== null ? lastWeight : 'N/A';
+            currentExerciseDiv.style.display = 'block';
+            renderSets();
+        }
+
+        function renderSets() {
+            setsDiv.innerHTML = '';
+            const prevReps = getPreviousReps(currentExercise);
+            currentSets.forEach((set, index) => {
+                const setDiv = document.createElement('div');
+                setDiv.className = 'set';
+                setDiv.innerHTML = `
+                    <label>Set ${index + 1}:</label>
+                    <input type="number" placeholder="Reps" value="${set.reps || (prevReps[index] || '')}" onchange="updateSet(${index}, 'reps', this.value)">
+                    <input type="number" placeholder="Weight (kg)" value="${set.weight || ''}" onchange="updateSet(${index}, 'weight', this.value)">
+                    <button onclick="markSetDone(${index})">Done</button>
+                `;
+                setsDiv.appendChild(setDiv);
+            });
+        }
+
+        function updateSet(index, field, value) {
+            currentSets[index] = currentSets[index] || {};
+            currentSets[index][field] = parseFloat(value) || 0;
+        }
+
+        function markSetDone(index) {
+            // Mark as done, perhaps just keep it
+        }
+
+        function addSet() {
+            currentSets.push({});
+            renderSets();
+        }
+
+        function finishExercise() {
+            if (currentWorkout && currentSets.length > 0) {
+                currentWorkout.exercises.push({ name: currentExercise, sets: currentSets });
+            }
+            currentExerciseDiv.style.display = 'none';
+            currentExercise = null;
+            currentSets = [];
+        }
+
+        function startWorkout() {
+            startTimer();
+            currentWorkout = { date: new Date().toISOString(), exercises: [] };
+            startWorkoutBtn.disabled = true;
+            endWorkoutBtn.disabled = false;
+        }
+
+        function endWorkout() {
+            stopTimer();
+            if (currentExercise) {
+                finishExercise();
+            }
+            if (currentWorkout) {
+                workouts.push(currentWorkout);
+                localStorage.setItem('workouts', JSON.stringify(workouts));
+                renderHistory();
+            }
+            currentWorkout = null;
+            startWorkoutBtn.disabled = false;
+            endWorkoutBtn.disabled = true;
+        }
+
+        function renderHistory() {
+            historyDiv.innerHTML = '';
+            workouts.forEach(workout => {
+                const workoutDiv = document.createElement('div');
+                workoutDiv.className = 'workout';
+                workoutDiv.innerHTML = `<h3>${new Date(workout.date).toLocaleDateString()}</h3>`;
+                workout.exercises.forEach(ex => {
+                    const exDiv = document.createElement('div');
+                    exDiv.className = 'exercise';
+                    exDiv.innerHTML = `<p>${ex.name}</p>`;
+                    ex.sets.forEach((set, i) => {
+                        const setDiv = document.createElement('div');
+                        setDiv.className = 'set-history';
+                        setDiv.innerHTML = `Set ${i+1}: ${set.reps} reps @ ${set.weight} kg`;
+                        exDiv.appendChild(setDiv);
+                    });
+                    workoutDiv.appendChild(exDiv);
+                });
+                historyDiv.appendChild(workoutDiv);
+            });
+        }
+
+        exerciseSelect.addEventListener('change', (e) => {
+            if (e.target.value) {
+                startExercise(e.target.value);
+            }
+        });
+
+        startWorkoutBtn.addEventListener('click', startWorkout);
+        endWorkoutBtn.addEventListener('click', endWorkout);
+        addSetBtn.addEventListener('click', addSet);
+        finishExerciseBtn.addEventListener('click', finishExercise);
+
+        // Initial render
+        renderHistory();
+    </script>
+</body>
+</html>

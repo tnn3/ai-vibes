@@ -1,0 +1,342 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gym Workout App</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            width: 100%;
+            max-width: 400px;
+            background-color: #fff;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        .screen {
+            padding: 20px;
+        }
+        .hidden {
+            display: none;
+        }
+        h1, h2 {
+            text-align: center;
+            color: #1c1e21;
+        }
+        .btn-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .btn, button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background-color: #007bff;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            text-align: center;
+        }
+        .btn:hover, button:hover {
+            background-color: #0056b3;
+        }
+        .btn-secondary {
+            background-color: #6c757d;
+        }
+        .btn-secondary:hover {
+            background-color: #5a6268;
+        }
+        .btn-danger {
+            background-color: #dc3545;
+        }
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+        #exercise-list button {
+            margin-bottom: 10px;
+        }
+        #workout-screen h2 {
+            margin-top: 0;
+        }
+        #timer {
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .set {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 1px solid #dee2e6;
+        }
+        .set-header {
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .set-inputs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .set-inputs input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        #history-list .workout-history-item {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #dee2e6;
+        }
+        #history-list .workout-history-item h3 {
+            margin-top: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+
+        <!-- Main Menu -->
+        <div id="main-menu" class="screen">
+            <h1>Gym Workout</h1>
+            <div class="btn-grid">
+                <button id="start-workout-btn">Start Workout</button>
+                <button id="history-btn" class="btn-secondary">Workout History</button>
+            </div>
+        </div>
+
+        <!-- Exercise Selection -->
+        <div id="exercise-selection-screen" class="screen hidden">
+            <h2>Select Exercise</h2>
+            <div id="exercise-list"></div>
+            <button id="back-to-main-menu-btn" class="btn-secondary">Back to Main Menu</button>
+        </div>
+
+        <!-- Workout Screen -->
+        <div id="workout-screen" class="screen hidden">
+            <h2 id="exercise-title"></h2>
+            <div id="timer">00:00:00</div>
+            <p>Previous Weight: <span id="previous-weight">N/A</span></p>
+            <div id="sets-container"></div>
+            <button id="add-set-btn">Add Set</button>
+            <button id="finish-workout-btn" class="btn-danger">Finish Workout</button>
+        </div>
+
+        <!-- History Screen -->
+        <div id="history-screen" class="screen hidden">
+            <h2>Workout History</h2>
+            <div id="history-list"></div>
+            <button id="back-to-main-menu-from-history-btn" class="btn-secondary">Back to Main Menu</button>
+        </div>
+
+    </div>
+
+    <script>
+        const mainMenu = document.getElementById('main-menu');
+        const exerciseSelectionScreen = document.getElementById('exercise-selection-screen');
+        const workoutScreen = document.getElementById('workout-screen');
+        const historyScreen = document.getElementById('history-screen');
+
+        const startWorkoutBtn = document.getElementById('start-workout-btn');
+        const historyBtn = document.getElementById('history-btn');
+        const backToMainMenuBtn = document.getElementById('back-to-main-menu-btn');
+        const backToMainMenuFromHistoryBtn = document.getElementById('back-to-main-menu-from-history-btn');
+
+        const exerciseList = document.getElementById('exercise-list');
+        const exerciseTitle = document.getElementById('exercise-title');
+        const timerDisplay = document.getElementById('timer');
+        const previousWeightDisplay = document.getElementById('previous-weight');
+        const setsContainer = document.getElementById('sets-container');
+        const addSetBtn = document.getElementById('add-set-btn');
+        const finishWorkoutBtn = document.getElementById('finish-workout-btn');
+        const historyList = document.getElementById('history-list');
+
+        let currentWorkout = null;
+        let timerInterval = null;
+
+        const exercises = [
+            "Bench Press",
+            "Squat",
+            "Deadlift",
+            "Overhead Press",
+            "Barbell Row",
+            "Pull Ups",
+            "Dumbbell Curl",
+            "Tricep Extension"
+        ];
+
+        function showScreen(screen) {
+            mainMenu.classList.add('hidden');
+            exerciseSelectionScreen.classList.add('hidden');
+            workoutScreen.classList.add('hidden');
+            historyScreen.classList.add('hidden');
+            screen.classList.remove('hidden');
+        }
+
+        function formatTime(seconds) {
+            const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
+            const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
+            const s = (seconds % 60).toString().padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+
+        function startTimer() {
+            let seconds = 0;
+            timerInterval = setInterval(() => {
+                seconds++;
+                currentWorkout.duration = seconds;
+                timerDisplay.textContent = formatTime(seconds);
+            }, 1000);
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+
+        function getWorkoutHistory() {
+            return JSON.parse(localStorage.getItem('workoutHistory')) || [];
+        }
+
+        function saveWorkoutHistory(history) {
+            localStorage.setItem('workoutHistory', JSON.stringify(history));
+        }
+
+        function getLastWeight(exercise) {
+            const history = getWorkoutHistory();
+            for (let i = history.length - 1; i >= 0; i--) {
+                if (history[i].exercise === exercise && history[i].sets.length > 0) {
+                    const lastSet = history[i].sets[history[i].sets.length - 1];
+                    return lastSet.weight;
+                }
+            }
+            return null;
+        }
+
+        function createSetElement(setNumber, previousReps) {
+            const setEl = document.createElement('div');
+            setEl.classList.add('set');
+            setEl.innerHTML = `
+                <div class="set-header">Set ${setNumber}</div>
+                <div class="set-inputs">
+                    <input type="number" class="reps-input" placeholder="Reps" value="${previousReps || ''}">
+                    <input type="number" class="weight-input" placeholder="Weight (kg)">
+                </div>
+            `;
+            return setEl;
+        }
+
+        function renderSets() {
+            setsContainer.innerHTML = '';
+            currentWorkout.sets.forEach((set, index) => {
+                const setEl = createSetElement(index + 1, set.reps);
+                setEl.querySelector('.reps-input').value = set.reps;
+                setEl.querySelector('.weight-input').value = set.weight;
+                setsContainer.appendChild(setEl);
+            });
+        }
+
+        startWorkoutBtn.addEventListener('click', () => {
+            showScreen(exerciseSelectionScreen);
+            exerciseList.innerHTML = '';
+            exercises.forEach(ex => {
+                const btn = document.createElement('button');
+                btn.textContent = ex;
+                btn.addEventListener('click', () => {
+                    currentWorkout = {
+                        exercise: ex,
+                        date: new Date().toISOString(),
+                        duration: 0,
+                        sets: []
+                    };
+                    showScreen(workoutScreen);
+                    exerciseTitle.textContent = ex;
+                    const lastWeight = getLastWeight(ex);
+                    previousWeightDisplay.textContent = lastWeight ? `${lastWeight} kg` : 'N/A';
+                    startTimer();
+                    addSetBtn.click(); 
+                });
+                exerciseList.appendChild(btn);
+            });
+        });
+
+        addSetBtn.addEventListener('click', () => {
+            const sets = setsContainer.querySelectorAll('.set');
+            const previousReps = sets.length > 0 ? sets[sets.length - 1].querySelector('.reps-input').value : '';
+
+            const newSet = { reps: '', weight: '' };
+            currentWorkout.sets.push(newSet);
+
+            const setEl = createSetElement(currentWorkout.sets.length, previousReps);
+            setsContainer.appendChild(setEl);
+
+            setEl.querySelector('.reps-input').addEventListener('input', (e) => {
+                newSet.reps = e.target.value;
+            });
+            setEl.querySelector('.weight-input').addEventListener('input', (e) => {
+                newSet.weight = e.target.value;
+            });
+        });
+
+        finishWorkoutBtn.addEventListener('click', () => {
+            stopTimer();
+            const history = getWorkoutHistory();
+            history.push(currentWorkout);
+            saveWorkoutHistory(history);
+            currentWorkout = null;
+            showScreen(mainMenu);
+        });
+
+        historyBtn.addEventListener('click', () => {
+            showScreen(historyScreen);
+            historyList.innerHTML = '';
+            const history = getWorkoutHistory().reverse();
+            if (history.length === 0) {
+                historyList.innerHTML = '<p>No workout history yet.</p>';
+                return;
+            }
+            history.forEach(workout => {
+                const item = document.createElement('div');
+                item.classList.add('workout-history-item');
+                const date = new Date(workout.date).toLocaleString();
+                let setsHtml = workout.sets.map((set, i) => `<li>Set ${i + 1}: ${set.reps} reps @ ${set.weight} kg</li>`).join('');
+                item.innerHTML = `
+                    <h3>${workout.exercise}</h3>
+                    <p><strong>Date:</strong> ${date}</p>
+                    <p><strong>Duration:</strong> ${formatTime(workout.duration)}</p>
+                    <ul>${setsHtml}</ul>
+                `;
+                historyList.appendChild(item);
+            });
+        });
+
+        backToMainMenuBtn.addEventListener('click', () => showScreen(mainMenu));
+        backToMainMenuFromHistoryBtn.addEventListener('click', () => showScreen(mainMenu));
+
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,5 @@
+I want to create an app that will help with gym workouts. User should be able to choose an excersise to start. When starting the excercise it will show the timer how long overall workout has lasted. When an excercise is ongoing it should possible to do multiple sets in the excercise and mark reps done in them. It should also be possible to mark weights used in kg
+it should also be possible to see the history of previous workouts.
+When starting the excercise it should show the previous weights used and when finishing a set it should show the previous sets reps predefined
+
+Write it in one html file

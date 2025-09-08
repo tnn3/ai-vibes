@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vibes Gym - Single File Workout App</title>
+<style>
+body {font-family: Arial, sans-serif; margin:20px; background:#fafafa; color:#222}
+.container{max-width:900px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center}
+select, input[type="number"], input[type="text"]{padding:6px;margin-right:8px}
+button{padding:8px 12px;margin:4px}
+#timer{font-weight:700;font-size:1.4rem}
+.sets{margin-top:12px;border-top:1px solid #eee;padding-top:12px}
+.set{display:flex;gap:8px;align-items:center;padding:6px 0}
+.set.done{opacity:.6;text-decoration:line-through}
+.history{margin-top:20px}
+.history-item{border:1px solid #e5e5e5;padding:8px;margin-bottom:8px;background:#fff}
+.suggestions{font-size:.9rem;color:#555;margin-top:6px}
+.previous-weights span{display:inline-block;background:#eef;padding:4px 8px;border-radius:12px;margin:4px 4px 0 0;cursor:pointer}
+.flex{display:flex;align-items:center}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>Vibes — Gym Workout</h1>
+<div id="timer">00:00:00</div>
+</header>
+<section>
+<div class="flex" style="margin-top:12px">
+<label for="exercise">Exercise</label>
+<select id="exercise"></select>
+<input id="customExercise" placeholder="Add exercise and press Enter" />
+<button id="startBtn">Start Exercise</button>
+<button id="stopBtn" disabled>Finish Exercise</button>
+</div>
+<div class="previous-weights suggestions hidden" id="prevWeights">Previous weights: </div>
+<div class="sets hidden" id="setsSection">
+<h3>Sets</h3>
+<div id="setsList"></div>
+<button id="addSetBtn">Add Set</button>
+<div class="suggestions" id="suggestReps"></div>
+</div>
+</section>
+<section class="history">
+<h2>History</h2>
+<div id="historyList"></div>
+<button id="clearHistory">Clear History</button>
+</section>
+</div>
+<script>
+const STORAGE_KEY = 'vibes_workouts_v1';
+const EXERCISES_KEY = 'vibes_exercises_v1';
+let exercises = ['Squat','Bench Press','Deadlift','Pull-up','Overhead Press','Barbell Row'];
+let currentWorkout = null;
+let timerInterval = null;
+function formatTime(ms){
+  const s = Math.floor(ms/1000)%60;
+  const m = Math.floor(ms/60000)%60;
+  const h = Math.floor(ms/3600000);
+  return [h,m,s].map(n=>String(n).padStart(2,'0')).join(':');
+}
+function loadExercises(){
+  const raw = localStorage.getItem(EXERCISES_KEY);
+  if(raw) exercises = JSON.parse(raw);
+  const sel = document.getElementById('exercise');
+  sel.innerHTML = '';
+  exercises.forEach(ex=>{
+    const opt = document.createElement('option');
+    opt.value = ex; opt.textContent = ex;
+    sel.appendChild(opt);
+  });
+}
+function saveExercises(){ localStorage.setItem(EXERCISES_KEY, JSON.stringify(exercises)); }
+function loadHistory(){ const raw = localStorage.getItem(STORAGE_KEY); return raw?JSON.parse(raw):[]; }
+function saveHistory(hist){ localStorage.setItem(STORAGE_KEY, JSON.stringify(hist)); }
+function renderHistory(){
+  const list = document.getElementById('historyList'); list.innerHTML='';
+  const hist = loadHistory();
+  if(hist.length===0){ list.textContent='No previous workouts'; return; }
+  hist.slice().reverse().forEach(item=>{
+    const el = document.createElement('div'); el.className='history-item';
+    const title = document.createElement('div');
+    title.innerHTML = `<strong>${item.exercise}</strong> — ${new Date(item.startedAt).toLocaleString()} — ${formatTime(item.duration)}`;
+    el.appendChild(title);
+    const sets = document.createElement('div');
+    item.sets.forEach((s,i)=>{
+      const row = document.createElement('div');
+      row.textContent = `Set ${i+1}: ${s.reps} reps @ ${s.weight||'-'} kg`;
+      sets.appendChild(row);
+    });
+    el.appendChild(sets);
+    list.appendChild(el);
+  });
+}
+function startTimer(){
+  const start = Date.now() - (currentWorkout.elapsed||0);
+  timerInterval = setInterval(()=>{
+    const elapsed = Date.now()-start;
+    document.getElementById('timer').textContent = formatTime(elapsed);
+    currentWorkout.elapsed = elapsed;
+  },250);
+}
+function stopTimer(){
+  clearInterval(timerInterval); timerInterval=null;
+}
+function showPrevWeights(exName){
+  const hist = loadHistory().filter(h=>h.exercise===exName);
+  const el = document.getElementById('prevWeights');
+  if(hist.length===0){ el.classList.add('hidden'); return; }
+  const weights = [];
+  hist.forEach(h=> h.sets.forEach(s=> { if(s.weight) weights.push(s.weight); }));
+  const unique = Array.from(new Set(weights)).slice(-8).reverse();
+  el.innerHTML = 'Previous weights: ' + unique.map(w=>`<span data-w="${w}">${w} kg</span>`).join(' ');
+  el.classList.remove('hidden');
+  el.querySelectorAll('span').forEach(sp=> sp.addEventListener('click',()=> {
+    const lastInput = document.querySelector('#setsList .set input[name="weight"]:last-child');
+    if(lastInput) lastInput.value = sp.dataset.w;
+  }));
+}
+function suggestReps(exName){
+  const hist = loadHistory().filter(h=>h.exercise===exName);
+  if(hist.length===0){ document.getElementById('suggestReps').textContent='No previous reps data'; return; }
+  // find most common reps from last 12 sets
+  const reps = [];
+  hist.slice(-8).forEach(h=> h.sets.forEach(s=> reps.push(s.reps)));
+  const counts = {};
+  reps.forEach(r=> counts[r] = (counts[r]||0)+1);
+  const sorted = Object.keys(counts).sort((a,b)=>counts[b]-counts[a]);
+  document.getElementById('suggestReps').textContent = 'Suggested reps (based on history): ' + sorted.slice(0,3).join(', ');
+}
+function addSet(prefillReps='', prefillWeight=''){
+  const list = document.getElementById('setsList');
+  const idx = list.children.length;
+  const row = document.createElement('div'); row.className='set';
+  row.innerHTML = `
+    <div>Set ${idx+1}</div>
+    <input type="number" name="reps" placeholder="reps" min="0" style="width:80px" value="${prefillReps}">
+    <input type="number" name="weight" placeholder="kg" min="0" style="width:80px" value="${prefillWeight}">
+    <button class="doneBtn">Mark Done</button>
+    <button class="removeBtn">Remove</button>
+  `;
+  list.appendChild(row);
+  row.querySelector('.doneBtn').addEventListener('click',()=>{
+    const reps = row.querySelector('input[name="reps"]').value || 0;
+    const weight = row.querySelector('input[name="weight"]').value || '';
+    row.classList.add('done');
+    row.querySelectorAll('input,button').forEach(el=>el.disabled=true);
+    currentWorkout.sets.push({reps: Number(reps), weight: weight?Number(weight):null, finishedAt: Date.now()});
+    // show suggestion for next set reps based on history and current
+    const ex = currentWorkout.exercise;
+    const prev = loadHistory().filter(h=>h.exercise===ex);
+    let suggestion = '';
+    if(prev.length){
+      // pick last set reps from previous workout
+      const lastWorkout = prev[prev.length-1];
+      const lastSet = lastWorkout.sets[Math.min(lastWorkout.sets.length-1, idx)] || lastWorkout.sets[lastWorkout.sets.length-1];
+      if(lastSet) suggestion = lastSet.reps;
+    }
+    document.getElementById('suggestReps').textContent = suggestion ? `Next suggested reps: ${suggestion}` : '';
+  });
+  row.querySelector('.removeBtn').addEventListener('click',()=>{
+    if(confirm('Remove this set?')) row.remove();
+  });
+  return row;
+}
+document.getElementById('addSetBtn').addEventListener('click',()=> addSet());
+document.getElementById('customExercise').addEventListener('keydown',e=>{
+  if(e.key === 'Enter' && e.target.value.trim()){
+    exercises.unshift(e.target.value.trim());
+    saveExercises(); loadExercises();
+    e.target.value='';
+  }
+});
+document.getElementById('startBtn').addEventListener('click',()=>{
+  const ex = document.getElementById('exercise').value;
+  currentWorkout = { exercise: ex, startedAt: Date.now(), elapsed:0, sets:[] };
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('stopBtn').disabled = false;
+  document.getElementById('setsSection').classList.remove('hidden');
+  document.getElementById('setsList').innerHTML = '';
+  addSet();
+  showPrevWeights(ex);
+  suggestReps(ex);
+  startTimer();
+});
+document.getElementById('stopBtn').addEventListener('click',()=>{
+  if(!currentWorkout) return;
+  stopTimer();
+  currentWorkout.finishedAt = Date.now();
+  currentWorkout.duration = currentWorkout.elapsed || (currentWorkout.finishedAt - currentWorkout.startedAt);
+  const hist = loadHistory();
+  hist.push(currentWorkout);
+  saveHistory(hist);
+  renderHistory();
+  // reset UI
+  currentWorkout = null;
+  document.getElementById('startBtn').disabled=false;
+  document.getElementById('stopBtn').disabled=true;
+  document.getElementById('setsSection').classList.add('hidden');
+  document.getElementById('timer').textContent='00:00:00';
+  document.getElementById('prevWeights').classList.add('hidden');
+  document.getElementById('suggestReps').textContent='';
+});
+document.getElementById('exercise').addEventListener('change',()=>{
+  showPrevWeights(document.getElementById('exercise').value);
+  suggestReps(document.getElementById('exercise').value);
+});
+document.getElementById('clearHistory').addEventListener('click',()=>{
+  if(confirm('Clear all history?')){ localStorage.removeItem(STORAGE_KEY); renderHistory(); }
+});
+// init
+loadExercises();
+renderHistory();
+// show prev weights for initial selection
+showPrevWeights(document.getElementById('exercise').value);
+suggestReps(document.getElementById('exercise').value);
+</script>
+</body>
+</html>

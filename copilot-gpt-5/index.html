@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Workout Tracker</title>
+		<style>
+			:root {
+				--bg: #0f1220;
+				--panel: #171a2b;
+				--muted: #8b91a7;
+				--text: #e7e9f3;
+				--accent: #6ee7b7;
+				--accent-2: #60a5fa;
+				--danger: #f87171;
+				--warning: #fbbf24;
+				--ok: #34d399;
+				--border: #262b45;
+			}
+			* { box-sizing: border-box; }
+			html, body { height: 100%; }
+			body {
+				margin: 0;
+				font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica Neue, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+				background: radial-gradient(1200px 800px at 80% -10%, #1a1d30 10%, var(--bg) 60%);
+				color: var(--text);
+			}
+			header {
+				position: sticky;
+				top: 0;
+				z-index: 10;
+				backdrop-filter: blur(8px);
+				background: linear-gradient(180deg, rgba(15,18,32,0.9), rgba(15,18,32,0.65));
+				border-bottom: 1px solid var(--border);
+			}
+			.container {
+				max-width: 1000px;
+				margin: 0 auto;
+				padding: 16px;
+			}
+			.row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+			.space { flex: 1; }
+			h1 { font-size: 20px; margin: 0; letter-spacing: 0.4px; }
+			.timer {
+				font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+				font-size: 28px; font-weight: 700; letter-spacing: 1px;
+			}
+			.controls button {
+				background: var(--panel);
+				border: 1px solid var(--border);
+				color: var(--text);
+				padding: 10px 14px;
+				border-radius: 10px;
+				cursor: pointer;
+				transition: transform .08s ease, border-color .2s ease, background .2s ease;
+			}
+			.controls button:hover { transform: translateY(-1px); border-color: #2f3659; }
+			.controls button.primary { background: linear-gradient(180deg, #1e2236, #181b2d); border-color: #2b3050; }
+			.controls button.positive { border-color: rgba(110,231,183,.4); box-shadow: inset 0 0 0 1px rgba(110,231,183,.25); }
+			.controls button.warn { border-color: rgba(251,191,36,.4); box-shadow: inset 0 0 0 1px rgba(251,191,36,.25); }
+			.controls button.danger { border-color: rgba(248,113,113,.35); box-shadow: inset 0 0 0 1px rgba(248,113,113,.2); }
+
+			main .panel {
+				background: linear-gradient(180deg, rgba(23,26,43,.9), rgba(23,26,43,.7));
+				border: 1px solid var(--border);
+				border-radius: 16px;
+				padding: 16px;
+			}
+			.stack { display: grid; gap: 12px; }
+			.muted { color: var(--muted); }
+			.hint { color: var(--accent); }
+			.tag { font-size: 12px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); }
+			.grid { display: grid; gap: 16px; }
+			@media (min-width: 900px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+
+			.exercise-add {
+				display: grid; gap: 10px;
+				grid-template-columns: 1fr auto;
+			}
+			.exercise-add input, .exercise-add select {
+				background: #121528;
+				color: var(--text);
+				border: 1px solid var(--border);
+				border-radius: 10px;
+				padding: 10px 12px;
+			}
+			.exercise-card { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: #121528; }
+			.exercise-header { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+			.exercise-name { font-weight: 700; font-size: 16px; }
+			.exercise-last { font-size: 12px; color: var(--muted); }
+			.set-inputs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+			.input {
+				display: inline-flex; align-items: center; gap: 6px; background: #0e1120; border: 1px solid var(--border);
+				padding: 6px 10px; border-radius: 10px;
+			}
+			.input input[type="number"], .input input[type="text"] {
+				width: 70px; background: transparent; border: none; color: var(--text); font-size: 14px; outline: none;
+			}
+			.input .unit { font-size: 12px; color: var(--muted); }
+			.btn {
+				background: #1b2037; color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; cursor: pointer;
+			}
+			.btn:hover { border-color: #2f3659; }
+			.btn.small { padding: 4px 8px; font-size: 12px; border-radius: 8px; }
+			.btn.accent { border-color: rgba(96,165,250,.4); box-shadow: inset 0 0 0 1px rgba(96,165,250,.3); }
+			.btn.ghost { background: transparent; }
+			.btn.icon { display: inline-flex; align-items: center; gap: 6px; }
+
+			.set-list { width: 100%; border-collapse: collapse; margin-top: 8px; }
+			.set-list th, .set-list td { font-size: 13px; text-align: left; padding: 8px; border-bottom: 1px dashed #262b45; color: #d6d9e8; }
+			.set-list th { color: var(--muted); font-weight: 600; }
+
+			details.history { border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; background: #121528; }
+			details.history summary { cursor: pointer; list-style: none; }
+			details.history[open] { background: #141633; }
+			.history-item { border-top: 1px dashed #273055; margin-top: 10px; padding-top: 10px; }
+			.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+			.empty { color: var(--muted); font-style: italic; }
+			.divider { height: 1px; background: var(--border); margin: 8px 0; }
+			.caps { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; color: var(--muted); }
+		</style>
+	</head>
+	<body>
+		<header>
+			<div class="container">
+				<div class="row">
+					<h1>Workout Tracker</h1>
+					<div class="space"></div>
+					<div class="timer" id="timer">00:00:00</div>
+					<div class="controls" style="display:flex; gap:8px; margin-left:12px">
+						<button id="startBtn" class="primary positive">Start</button>
+						<button id="pauseBtn" class="primary warn" disabled>Pause</button>
+						<button id="finishBtn" class="primary danger" disabled>Finish</button>
+					</div>
+				</div>
+			</div>
+		</header>
+
+		<main class="container stack" style="padding-top: 16px; padding-bottom: 40px;">
+			<section class="panel stack">
+				<div class="row" style="align-items: flex-end; gap: 16px;">
+					<div>
+						<div class="caps">Choose exercise</div>
+						<div class="exercise-add">
+							<input id="exerciseInput" list="exerciseList" placeholder="Type or choose an exercise" />
+							<button id="addExerciseBtn" class="btn accent">Start Exercise</button>
+						</div>
+						<datalist id="exerciseList"></datalist>
+						<div class="muted" style="margin-top:6px; font-size: 12px;">Tip: weights default to last used for this exercise; reps default to your last set.</div>
+					</div>
+					<div class="space"></div>
+					<div>
+						<div class="caps">Session</div>
+						<div class="row" style="gap:8px; margin-top: 6px;">
+							<span class="tag" id="sessionStatusTag">Idle</span>
+							<span class="tag" id="sessionExercisesCount">0 exercises</span>
+							<span class="tag" id="sessionSetsCount">0 sets</span>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section id="exercises" class="grid grid-2"></section>
+
+			<section class="panel stack">
+				<div class="row" style="align-items: center;">
+					<div class="caps">History</div>
+					<div class="space"></div>
+					<button id="clearHistoryBtn" class="btn ghost small" title="Clears all previously saved workouts (does not delete an active in-progress session)">Clear History</button>
+				</div>
+				<div id="history" class="stack"></div>
+			</section>
+		</main>
+
+		<script>
+			// --- Data Models ---
+			/**
+			 * @typedef {Object} SetEntry
+			 * @property {number} reps
+			 * @property {number} weightKg
+			 * @property {number} ts
+			 */
+			/**
+			 * @typedef {Object} ExerciseEntry
+			 * @property {string} name
+			 * @property {SetEntry[]} sets
+			 */
+			/**
+			 * @typedef {Object} WorkoutSession
+			 * @property {string} id
+			 * @property {number} startTime
+			 * @property {number | null} endTime
+			 * @property {ExerciseEntry[]} exercises
+			 */
+
+			const DEFAULT_EXERCISES = [
+				"Barbell Back Squat","Bench Press","Deadlift","Overhead Press","Barbell Row",
+				"Pull-up","Chin-up","Push-up","Incline Bench Press","Dumbbell Bench Press",
+				"Hip Thrust","Lat Pulldown","Seated Cable Row","Lateral Raise","Face Pull",
+				"Bicep Curl","Hammer Curl","Tricep Pushdown","Skullcrusher","Leg Press",
+				"Leg Extension","Leg Curl","Calf Raise","Chest Fly","Cable Crossover"
+			];
+
+			// --- Storage Helpers ---
+			const STORAGE_KEYS = {
+				CURRENT: 'wt_currentWorkout',
+				HISTORY: 'wt_workoutHistory'
+			};
+
+			/** @returns {WorkoutSession | null} */
+			function loadCurrent() {
+				try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.CURRENT) || 'null'); } catch { return null; }
+			}
+			/** @param {WorkoutSession | null} session */
+			function saveCurrent(session) {
+				if (session) localStorage.setItem(STORAGE_KEYS.CURRENT, JSON.stringify(session));
+				else localStorage.removeItem(STORAGE_KEYS.CURRENT);
+			}
+			/** @returns {WorkoutSession[]} */
+			function loadHistory() {
+				try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY) || '[]'); } catch { return []; }
+			}
+			/** @param {WorkoutSession[]} list */
+			function saveHistory(list) { localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(list)); }
+
+			function generateId() { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+			function now() { return Date.now(); }
+			function formatTime(ms) {
+				const s = Math.floor(ms / 1000);
+				const hh = String(Math.floor(s / 3600)).padStart(2,'0');
+				const mm = String(Math.floor((s % 3600) / 60)).padStart(2,'0');
+				const ss = String(s % 60).padStart(2,'0');
+				return `${hh}:${mm}:${ss}`;
+			}
+			function formatDate(ts) {
+				const d = new Date(ts);
+				return d.toLocaleString([], { year:'numeric', month:'short', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+			}
+
+			// --- App State ---
+			let state = {
+				session /** @type {WorkoutSession | null} */: null,
+				ticking: false,
+				timerHandle: null,
+			};
+
+			// --- Elements ---
+			const timerEl = document.getElementById('timer');
+			const startBtn = document.getElementById('startBtn');
+			const pauseBtn = document.getElementById('pauseBtn');
+			const finishBtn = document.getElementById('finishBtn');
+			const exercisesWrap = document.getElementById('exercises');
+			const exerciseInput = document.getElementById('exerciseInput');
+			const exerciseList = document.getElementById('exerciseList');
+			const addExerciseBtn = document.getElementById('addExerciseBtn');
+			const historyWrap = document.getElementById('history');
+			const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+			const sessionStatusTag = document.getElementById('sessionStatusTag');
+			const sessionExercisesCount = document.getElementById('sessionExercisesCount');
+			const sessionSetsCount = document.getElementById('sessionSetsCount');
+
+			// --- UI Setup ---
+			function populateExerciseDatalist() {
+				exerciseList.innerHTML = '';
+				DEFAULT_EXERCISES.forEach(name => {
+					const opt = document.createElement('option');
+					opt.value = name;
+					exerciseList.appendChild(opt);
+				});
+				// Add last-used from history
+				const hist = loadHistory();
+				const names = new Set(DEFAULT_EXERCISES);
+				hist.slice(-10).forEach(s => s.exercises.forEach(e => names.add(e.name)));
+				exerciseList.innerHTML = '';
+				Array.from(names).sort().forEach(name => {
+					const opt = document.createElement('option');
+					opt.value = name; exerciseList.appendChild(opt);
+				});
+			}
+
+			function updateSessionTags() {
+				const s = state.session;
+				if (!s) {
+					sessionStatusTag.textContent = 'Idle';
+					sessionExercisesCount.textContent = '0 exercises';
+					sessionSetsCount.textContent = '0 sets';
+					return;
+				}
+				const exCount = s.exercises.length;
+				const setsCount = s.exercises.reduce((acc, e) => acc + e.sets.length, 0);
+				sessionStatusTag.textContent = state.ticking ? 'Active' : 'Paused';
+				sessionExercisesCount.textContent = `${exCount} ${exCount === 1 ? 'exercise' : 'exercises'}`;
+				sessionSetsCount.textContent = `${setsCount} ${setsCount === 1 ? 'set' : 'sets'}`;
+			}
+
+			// --- Timer ---
+			function startTimer() {
+				if (!state.session) return;
+				state.ticking = true;
+				startBtn.disabled = true;
+				pauseBtn.disabled = false;
+				finishBtn.disabled = false;
+				tick();
+				if (state.timerHandle) clearInterval(state.timerHandle);
+				state.timerHandle = setInterval(tick, 1000);
+				updateSessionTags();
+			}
+			function pauseTimer() {
+				state.ticking = false;
+				startBtn.disabled = false;
+				pauseBtn.disabled = true;
+				if (state.timerHandle) { clearInterval(state.timerHandle); state.timerHandle = null; }
+				updateSessionTags();
+			}
+			function tick() {
+				if (!state.session) return;
+				const elapsed = now() - state.session.startTime;
+				timerEl.textContent = formatTime(elapsed);
+			}
+
+			// --- Session Lifecycle ---
+			function ensureSessionStarted() {
+				if (state.session) return;
+				state.session = { id: generateId(), startTime: now(), endTime: null, exercises: [] };
+				saveCurrent(state.session);
+				startTimer();
+			}
+			function finishSession() {
+				const s = state.session;
+				if (!s) return;
+				s.endTime = now();
+				// Persist to history
+				const hist = loadHistory();
+				hist.push(s);
+				saveHistory(hist);
+				// Clear current
+				state.session = null;
+				saveCurrent(null);
+				// Reset UI
+				if (state.timerHandle) clearInterval(state.timerHandle);
+				state.timerHandle = null;
+				state.ticking = false;
+				timerEl.textContent = '00:00:00';
+				exercisesWrap.innerHTML = '';
+				startBtn.disabled = false;
+				pauseBtn.disabled = true;
+				finishBtn.disabled = true;
+				updateHistoryUI();
+				updateSessionTags();
+			}
+
+			// --- History Lookups ---
+			function getLastExerciseStats(name) {
+				const hist = loadHistory();
+				for (let i = hist.length - 1; i >= 0; i--) {
+					const session = hist[i];
+					const ex = session.exercises.find(e => e.name.toLowerCase() === name.toLowerCase() && e.sets.length);
+					if (ex) {
+						const lastSet = ex.sets[ex.sets.length - 1];
+						return { weightKg: lastSet.weightKg, reps: lastSet.reps, when: session.endTime || session.startTime };
+					}
+				}
+				return null;
+			}
+
+			// --- Exercise UI ---
+			function createExerciseCard(name) {
+				ensureSessionStarted();
+				const ex = { name, sets: [] };
+				state.session.exercises.push(ex);
+				saveCurrent(state.session);
+
+				const card = document.createElement('div');
+				card.className = 'exercise-card stack';
+				card.dataset.name = name;
+				card.innerHTML = `
+					<div class="exercise-header">
+						<div class="exercise-name">${escapeHtml(name)}</div>
+						<div class="exercise-last" data-last></div>
+					</div>
+					<div class="set-inputs">
+						<span class="caps">New set</span>
+						<div class="input"><input type="number" min="0" step="1" value="0" data-reps-input /><span class="unit">reps</span>
+							<button class="btn small ghost" data-reps-minus>-</button>
+							<button class="btn small ghost" data-reps-plus>+</button>
+						</div>
+						<div class="input"><input type="number" min="0" step="0.5" value="0" data-weight-input /><span class="unit">kg</span></div>
+						<button class="btn accent" data-add-set>Add Set</button>
+					</div>
+					<table class="set-list">
+						<thead><tr><th>#</th><th>Reps</th><th>Weight</th><th>Time</th><th></th></tr></thead>
+						<tbody data-set-rows></tbody>
+					</table>
+				`;
+
+				// Prefill last used weight
+				const last = getLastExerciseStats(name);
+				const lastEl = card.querySelector('[data-last]');
+				const weightInput = card.querySelector('[data-weight-input]');
+				if (last) {
+					lastEl.innerHTML = `Last: <span class="hint">${last.weightKg} kg</span> · ${last.reps} reps · ${new Date(last.when).toLocaleDateString()}`;
+					weightInput.value = String(last.weightKg);
+				} else {
+					lastEl.textContent = 'No history yet';
+				}
+
+				// Wire inputs
+				const repsInput = card.querySelector('[data-reps-input]');
+				const repsMinus = card.querySelector('[data-reps-minus]');
+				const repsPlus = card.querySelector('[data-reps-plus]');
+				repsMinus.addEventListener('click', () => { repsInput.value = String(Math.max(0, (Number(repsInput.value)||0) - 1)); });
+				repsPlus.addEventListener('click', () => { repsInput.value = String((Number(repsInput.value)||0) + 1); });
+
+				const setRows = card.querySelector('[data-set-rows]');
+				const addSetBtn = card.querySelector('[data-add-set]');
+				addSetBtn.addEventListener('click', () => {
+					const reps = Math.max(0, Math.round(Number(repsInput.value)||0));
+					const weight = Math.max(0, Number(weightInput.value)||0);
+					const set = { reps, weightKg: weight, ts: now() };
+					ex.sets.push(set);
+					saveCurrent(state.session);
+					appendSetRow(setRows, ex.sets.length, set, () => {
+						// Delete handler
+						ex.sets.splice(ex.sets.indexOf(set), 1);
+						saveCurrent(state.session);
+						renderSets(setRows, ex.sets);
+						updateSessionTags();
+					});
+					// Prefill next set: previous reps and weight
+					repsInput.value = String(reps);
+					weightInput.value = String(weight);
+					updateSessionTags();
+				});
+
+				exercisesWrap.prepend(card);
+				updateSessionTags();
+			}
+
+			function renderSets(tbody, sets) {
+				tbody.innerHTML = '';
+				sets.forEach((s, idx) => appendSetRow(tbody, idx+1, s, null));
+			}
+
+			function appendSetRow(tbody, index, set, onDelete) {
+				const tr = document.createElement('tr');
+				tr.innerHTML = `
+					<td class="mono">${index}</td>
+					<td>${set.reps}</td>
+					<td>${set.weightKg} kg</td>
+					<td class="muted">${new Date(set.ts).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' })}</td>
+					<td>${onDelete ? '<button class="btn small ghost">Remove</button>' : ''}</td>
+				`;
+				if (onDelete) {
+					tr.querySelector('button').addEventListener('click', onDelete);
+				}
+				tbody.appendChild(tr);
+			}
+
+			// --- History UI ---
+			function updateHistoryUI() {
+				const hist = loadHistory();
+				historyWrap.innerHTML = '';
+				if (!hist.length) {
+					const p = document.createElement('div');
+					p.className = 'empty';
+					p.textContent = 'No workouts yet.';
+					historyWrap.appendChild(p);
+					return;
+				}
+				hist.slice().reverse().forEach(session => {
+					const duration = (session.endTime || session.startTime) - session.startTime;
+					const details = document.createElement('details');
+					details.className = 'history';
+					const exCount = session.exercises.length;
+					const setCount = session.exercises.reduce((a,e)=>a+e.sets.length,0);
+					details.innerHTML = `
+						<summary>
+							<div class="row" style="gap:10px; align-items:center;">
+								<strong>${formatDate(session.startTime)}</strong>
+								<span class="tag">${formatTime(duration)}</span>
+								<span class="tag">${exCount} ${exCount === 1 ? 'exercise' : 'exercises'}</span>
+								<span class="tag">${setCount} ${setCount === 1 ? 'set' : 'sets'}</span>
+							</div>
+						</summary>
+					`;
+					const wrap = document.createElement('div');
+					wrap.className = 'stack';
+					session.exercises.forEach(ex => {
+						const block = document.createElement('div');
+						block.className = 'history-item';
+						const title = document.createElement('div');
+						title.innerHTML = `<strong>${escapeHtml(ex.name)}</strong>`;
+						block.appendChild(title);
+						if (ex.sets.length) {
+							const table = document.createElement('table');
+							table.className = 'set-list';
+							table.innerHTML = '<thead><tr><th>#</th><th>Reps</th><th>Weight</th><th>Time</th></tr></thead>';
+							const tb = document.createElement('tbody');
+							ex.sets.forEach((s, idx) => {
+								const tr = document.createElement('tr');
+								tr.innerHTML = `
+									<td class="mono">${idx+1}</td>
+									<td>${s.reps}</td>
+									<td>${s.weightKg} kg</td>
+									<td class="muted">${new Date(s.ts).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' })}</td>
+								`;
+								tb.appendChild(tr);
+							});
+							table.appendChild(tb);
+							block.appendChild(table);
+						} else {
+							const em = document.createElement('div'); em.className = 'empty'; em.textContent = 'No sets logged.'; block.appendChild(em);
+						}
+						wrap.appendChild(block);
+					});
+					details.appendChild(wrap);
+					historyWrap.appendChild(details);
+				});
+			}
+
+			function escapeHtml(str) {
+				return String(str).replace(/[&<>"']/g, (ch) => {
+					if (ch === '&') return '&amp;';
+					if (ch === '<') return '&lt;';
+					if (ch === '>') return '&gt;';
+					if (ch === '"') return '&quot;';
+					return '&#39;';
+				});
+			}
+
+			// --- Event Wiring ---
+			startBtn.addEventListener('click', () => {
+				ensureSessionStarted();
+				startTimer();
+			});
+			pauseBtn.addEventListener('click', () => pauseTimer());
+			finishBtn.addEventListener('click', () => {
+				if (!state.session) return;
+				const setsCount = state.session.exercises.reduce((a,e)=>a+e.sets.length,0);
+				const ok = confirm(`Finish workout?\nExercises: ${state.session.exercises.length}\nSets: ${setsCount}`);
+				if (ok) finishSession();
+			});
+			addExerciseBtn.addEventListener('click', () => {
+				const name = (exerciseInput.value || '').trim();
+				if (!name) { exerciseInput.focus(); return; }
+				createExerciseCard(name);
+				exerciseInput.value = '';
+				if (!state.ticking) startTimer(); // starting first exercise starts the overall timer
+			});
+			exerciseInput.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter') { addExerciseBtn.click(); }
+			});
+			clearHistoryBtn.addEventListener('click', () => {
+				const ok = confirm('Clear all saved workout history? This cannot be undone.');
+				if (!ok) return;
+				saveHistory([]);
+				updateHistoryUI();
+				populateExerciseDatalist();
+			});
+
+			// --- Init ---
+			function restoreSessionUI() {
+				const s = loadCurrent();
+				if (!s) return;
+				state.session = s;
+				// Render exercises
+				exercisesWrap.innerHTML = '';
+				s.exercises.forEach(ex => {
+					const card = document.createElement('div');
+					card.className = 'exercise-card stack';
+					card.dataset.name = ex.name;
+					card.innerHTML = `
+						<div class=\"exercise-header\">
+							<div class=\"exercise-name\">${escapeHtml(ex.name)}</div>
+							<div class=\"exercise-last\" data-last></div>
+						</div>
+						<div class=\"set-inputs\">
+							<span class=\"caps\">New set</span>
+							<div class=\"input\"><input type=\"number\" min=\"0\" step=\"1\" value=\"0\" data-reps-input /><span class=\"unit\">reps</span>
+								<button class=\"btn small ghost\" data-reps-minus>-</button>
+								<button class=\"btn small ghost\" data-reps-plus>+</button>
+							</div>
+							<div class=\"input\"><input type=\"number\" min=\"0\" step=\"0.5\" value=\"0\" data-weight-input /><span class=\"unit\">kg</span></div>
+							<button class=\"btn accent\" data-add-set>Add Set</button>
+						</div>
+						<table class=\"set-list\">
+							<thead><tr><th>#</th><th>Reps</th><th>Weight</th><th>Time</th><th></th></tr></thead>
+							<tbody data-set-rows></tbody>
+						</table>
+					`;
+					const last = getLastExerciseStats(ex.name);
+					const lastEl = card.querySelector('[data-last]');
+					const weightInput = card.querySelector('[data-weight-input]');
+					if (last) {
+						lastEl.innerHTML = `Last: <span class="hint">${last.weightKg} kg</span> · ${last.reps} reps · ${new Date(last.when).toLocaleDateString()}`;
+						// Prefill with last set used in this session if exists, else last history
+						const lastSetInSession = ex.sets[ex.sets.length-1];
+						weightInput.value = String(lastSetInSession ? lastSetInSession.weightKg : last.weightKg);
+						const repsInput = card.querySelector('[data-reps-input]');
+						repsInput.value = String(lastSetInSession ? lastSetInSession.reps : 0);
+					} else {
+						lastEl.textContent = 'No history yet';
+					}
+
+					const repsInput = card.querySelector('[data-reps-input]');
+					const repsMinus = card.querySelector('[data-reps-minus]');
+					const repsPlus = card.querySelector('[data-reps-plus]');
+					repsMinus.addEventListener('click', () => { repsInput.value = String(Math.max(0, (Number(repsInput.value)||0) - 1)); });
+					repsPlus.addEventListener('click', () => { repsInput.value = String((Number(repsInput.value)||0) + 1); });
+
+					const setRows = card.querySelector('[data-set-rows]');
+					renderSets(setRows, ex.sets);
+					const addSetBtn = card.querySelector('[data-add-set]');
+					addSetBtn.addEventListener('click', () => {
+						const reps = Math.max(0, Math.round(Number(repsInput.value)||0));
+						const weight = Math.max(0, Number(weightInput.value)||0);
+						const set = { reps, weightKg: weight, ts: now() };
+						ex.sets.push(set);
+						saveCurrent(state.session);
+						appendSetRow(setRows, ex.sets.length, set, () => {
+							ex.sets.splice(ex.sets.indexOf(set), 1);
+							saveCurrent(state.session);
+							renderSets(setRows, ex.sets);
+							updateSessionTags();
+						});
+						repsInput.value = String(reps); // prefill
+						weightInput.value = String(weight);
+						updateSessionTags();
+					});
+					exercisesWrap.appendChild(card);
+				});
+				// Restore timer
+				startBtn.disabled = true;
+				pauseBtn.disabled = false;
+				finishBtn.disabled = false;
+				state.ticking = true;
+				tick();
+				if (state.timerHandle) clearInterval(state.timerHandle);
+				state.timerHandle = setInterval(tick, 1000);
+				updateSessionTags();
+			}
+
+			// Initialize
+			populateExerciseDatalist();
+			updateHistoryUI();
+			restoreSessionUI();
+		</script>
+	</body>
+</html>
