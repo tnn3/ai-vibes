@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gym Workout Tracker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .app-header {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .timer {
+            font-size: 24px;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .section {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .exercise-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .exercise-btn {
+            padding: 15px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        .exercise-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .active-exercise {
+            background: #f8f9fa;
+            border: 2px solid #667eea;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 15px;
+        }
+
+        .exercise-name {
+            font-size: 24px;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .previous-info {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .set-container {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+
+        .set-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .set-number {
+            font-weight: bold;
+            color: #495057;
+        }
+
+        .set-inputs {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .input-group label {
+            font-size: 12px;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+
+        .input-group input {
+            padding: 8px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 16px;
+            width: 100%;
+        }
+
+        .suggested-reps {
+            font-size: 11px;
+            color: #28a745;
+            margin-top: 3px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a67d8;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .history-item {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+        }
+
+        .history-date {
+            font-weight: bold;
+            color: #495057;
+            margin-bottom: 10px;
+        }
+
+        .history-exercise {
+            margin-bottom: 10px;
+        }
+
+        .history-exercise-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .history-set {
+            font-size: 14px;
+            color: #6c757d;
+            margin-left: 20px;
+        }
+
+        .tab-nav {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tab-btn {
+            padding: 10px 20px;
+            border: none;
+            background: #e9ecef;
+            color: #495057;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .tab-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .add-exercise-form {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .add-exercise-form input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="app-header">
+            <h1>💪 Gym Workout Tracker</h1>
+            <div class="timer" id="timer">00:00:00</div>
+        </div>
+
+        <div class="tab-nav">
+            <button class="tab-btn active" onclick="switchTab('workout')">Workout</button>
+            <button class="tab-btn" onclick="switchTab('history')">History</button>
+        </div>
+
+        <div id="workout-tab" class="tab-content active">
+            <div class="section">
+                <h2>Select Exercise</h2>
+                <div class="add-exercise-form">
+                    <input type="text" id="new-exercise-input" placeholder="Add new exercise...">
+                    <button class="btn btn-primary" onclick="addNewExercise()">Add Exercise</button>
+                </div>
+                <div class="exercise-list" id="exercise-list"></div>
+            </div>
+
+            <div class="section" id="active-section" style="display: none;">
+                <h2>Active Exercise</h2>
+                <div class="active-exercise" id="active-exercise">
+                </div>
+            </div>
+        </div>
+
+        <div id="history-tab" class="tab-content">
+            <div class="section">
+                <h2>Workout History</h2>
+                <div id="history-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let exercises = ['Bench Press', 'Squat', 'Deadlift', 'Shoulder Press', 'Pull-ups', 'Rows', 'Bicep Curls', 'Tricep Extensions'];
+        let currentExercise = null;
+        let currentSets = [];
+        let workoutStartTime = null;
+        let timerInterval = null;
+        let workoutData = [];
+
+        function initApp() {
+            loadExercises();
+            loadWorkoutData();
+            renderExerciseList();
+            renderHistory();
+        }
+
+        function loadExercises() {
+            const saved = localStorage.getItem('gym-exercises');
+            if (saved) {
+                exercises = JSON.parse(saved);
+            }
+        }
+
+        function saveExercises() {
+            localStorage.setItem('gym-exercises', JSON.stringify(exercises));
+        }
+
+        function loadWorkoutData() {
+            const saved = localStorage.getItem('gym-workouts');
+            if (saved) {
+                workoutData = JSON.parse(saved);
+            }
+        }
+
+        function saveWorkoutData() {
+            localStorage.setItem('gym-workouts', JSON.stringify(workoutData));
+        }
+
+        function addNewExercise() {
+            const input = document.getElementById('new-exercise-input');
+            const exerciseName = input.value.trim();
+
+            if (exerciseName && !exercises.includes(exerciseName)) {
+                exercises.push(exerciseName);
+                saveExercises();
+                renderExerciseList();
+                input.value = '';
+            }
+        }
+
+        function renderExerciseList() {
+            const list = document.getElementById('exercise-list');
+            list.innerHTML = exercises.map(ex =>
+                `<button class="exercise-btn" onclick="startExercise('${ex}')">${ex}</button>`
+            ).join('');
+        }
+
+        function startExercise(exerciseName) {
+            if (!workoutStartTime) {
+                startWorkoutTimer();
+            }
+
+            currentExercise = exerciseName;
+            currentSets = [];
+
+            const previousData = getPreviousExerciseData(exerciseName);
+
+            document.getElementById('active-section').style.display = 'block';
+            renderActiveExercise(previousData);
+        }
+
+        function getPreviousExerciseData(exerciseName) {
+            for (let i = workoutData.length - 1; i >= 0; i--) {
+                const workout = workoutData[i];
+                const exercise = workout.exercises.find(ex => ex.name === exerciseName);
+                if (exercise) {
+                    return exercise;
+                }
+            }
+            return null;
+        }
+
+        function renderActiveExercise(previousData) {
+            const container = document.getElementById('active-exercise');
+
+            let previousInfo = '';
+            if (previousData) {
+                const lastWeight = previousData.sets.length > 0 ? previousData.sets[previousData.sets.length - 1].weight : 0;
+                const totalSets = previousData.sets.length;
+                previousInfo = `
+                    <div class="previous-info">
+                        <strong>Previous workout:</strong> ${totalSets} sets, last weight: ${lastWeight}kg
+                    </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <div class="exercise-name">${currentExercise}</div>
+                ${previousInfo}
+                <div id="sets-container"></div>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="addSet()">Add Set</button>
+                    <button class="btn btn-success" onclick="finishExercise()">Finish Exercise</button>
+                    <button class="btn btn-danger" onclick="cancelExercise()">Cancel</button>
+                </div>
+            `;
+
+            renderSets(previousData);
+        }
+
+        function addSet() {
+            const setNumber = currentSets.length + 1;
+            currentSets.push({ setNumber, reps: 0, weight: 0 });
+            const previousData = getPreviousExerciseData(currentExercise);
+            renderSets(previousData);
+        }
+
+        function renderSets(previousData) {
+            const container = document.getElementById('sets-container');
+
+            container.innerHTML = currentSets.map((set, index) => {
+                let suggestedReps = '';
+                if (previousData && previousData.sets[index]) {
+                    suggestedReps = `<div class="suggested-reps">Previous: ${previousData.sets[index].reps} reps @ ${previousData.sets[index].weight}kg</div>`;
+                }
+
+                return `
+                    <div class="set-container">
+                        <div class="set-header">
+                            <span class="set-number">Set ${set.setNumber}</span>
+                            <button class="btn btn-danger" style="padding: 5px 10px; font-size: 14px;" onclick="removeSet(${index})">Remove</button>
+                        </div>
+                        <div class="set-inputs">
+                            <div class="input-group">
+                                <label>Reps</label>
+                                <input type="number" min="0" value="${set.reps}" onchange="updateSet(${index}, 'reps', this.value)">
+                                ${suggestedReps}
+                            </div>
+                            <div class="input-group">
+                                <label>Weight (kg)</label>
+                                <input type="number" min="0" step="0.5" value="${set.weight}" onchange="updateSet(${index}, 'weight', this.value)">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateSet(index, field, value) {
+            currentSets[index][field] = parseFloat(value) || 0;
+        }
+
+        function removeSet(index) {
+            currentSets.splice(index, 1);
+            currentSets.forEach((set, i) => set.setNumber = i + 1);
+            const previousData = getPreviousExerciseData(currentExercise);
+            renderSets(previousData);
+        }
+
+        function finishExercise() {
+            if (currentSets.length === 0) {
+                alert('Please add at least one set');
+                return;
+            }
+
+            const today = new Date().toISOString().split('T')[0];
+            let todayWorkout = workoutData.find(w => w.date === today);
+
+            if (!todayWorkout) {
+                todayWorkout = {
+                    date: today,
+                    exercises: []
+                };
+                workoutData.push(todayWorkout);
+            }
+
+            const existingExerciseIndex = todayWorkout.exercises.findIndex(ex => ex.name === currentExercise);
+            const exerciseData = {
+                name: currentExercise,
+                sets: [...currentSets]
+            };
+
+            if (existingExerciseIndex >= 0) {
+                todayWorkout.exercises[existingExerciseIndex].sets.push(...currentSets);
+            } else {
+                todayWorkout.exercises.push(exerciseData);
+            }
+
+            saveWorkoutData();
+            renderHistory();
+
+            currentExercise = null;
+            currentSets = [];
+            document.getElementById('active-section').style.display = 'none';
+        }
+
+        function cancelExercise() {
+            currentExercise = null;
+            currentSets = [];
+            document.getElementById('active-section').style.display = 'none';
+        }
+
+        function startWorkoutTimer() {
+            workoutStartTime = Date.now();
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        function updateTimer() {
+            if (!workoutStartTime) return;
+
+            const elapsed = Math.floor((Date.now() - workoutStartTime) / 1000);
+            const hours = Math.floor(elapsed / 3600);
+            const minutes = Math.floor((elapsed % 3600) / 60);
+            const seconds = elapsed % 60;
+
+            document.getElementById('timer').textContent =
+                `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            if (tab === 'workout') {
+                document.querySelector('.tab-btn:nth-child(1)').classList.add('active');
+                document.getElementById('workout-tab').classList.add('active');
+            } else {
+                document.querySelector('.tab-btn:nth-child(2)').classList.add('active');
+                document.getElementById('history-tab').classList.add('active');
+            }
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+
+            if (workoutData.length === 0) {
+                container.innerHTML = '<div class="empty-state">No workout history yet. Start your first workout!</div>';
+                return;
+            }
+
+            const sortedData = [...workoutData].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            container.innerHTML = sortedData.map(workout => {
+                const date = new Date(workout.date);
+                const formattedDate = date.toLocaleDateString('en-US', {
+                    weekday: 'long',
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
+                });
+
+                const exercisesHtml = workout.exercises.map(exercise => {
+                    const setsHtml = exercise.sets.map((set, index) =>
+                        `<div class="history-set">Set ${index + 1}: ${set.reps} reps @ ${set.weight}kg</div>`
+                    ).join('');
+
+                    return `
+                        <div class="history-exercise">
+                            <div class="history-exercise-name">${exercise.name}</div>
+                            ${setsHtml}
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="history-item">
+                        <div class="history-date">${formattedDate}</div>
+                        ${exercisesHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('new-exercise-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                addNewExercise();
+            }
+        });
+
+        initApp();
+    </script>
+</body>
+</html>
